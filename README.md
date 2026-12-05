@@ -195,6 +195,23 @@ Mois:45.120 kWh
 
 Ces valeurs sont fictives, pour illustrer l'affichage. Le code nettoie chaque ligne avant de la mettre a jour.
 
+### Initialisation du RTC DS3231 (exemple Arduino)
+
+**Exemple :** \`examples/InitialiserDS3231/InitialiserDS3231.ino\`.
+
+Cet exemple permet de **regler manuellement** le DS3231 depuis le Moniteur serie, sans remettre l'heure a une date compilee lors de chaque redemarrage.
+
+1. Sur Arduino Uno, connecter le DS3231 : **SDA=A4**, **SCL=A5**, plus VCC et GND selon le module. Ne laisser que le RTC sur le bus lors du diagnostic.
+2. Installer **RTClib** d'Adafruit, puis televerser l'exemple \`InitialiserDS3231\`.
+3. Dans le Moniteur serie, choisir **115200 bauds** et **Nouvelle ligne** (ou **Les deux NL et CR**).
+4. Entrer la date et l'heure locale *actuelles*, exactement au format **\`AAAA-MM-JJ HH:MM:SS\`**, par exemple \`2026-12-05 12:30:00\`, puis cliquer sur Envoyer.
+5. Verifier le message \`SUCCES : RTC initialise\` et les lignes \`RTC : JJ/MM/AAAA HH:MM:SS\`. Envoyer \`L\` pour relire sans modifier l'heure.
+6. Televerser ensuite le programme normal du compteur ; aucune remise a l'heure n'est faite au redemarrage.
+
+Pour le DS3231 qui a produit des valeurs \`FF\` lors de lectures groupees, ce programme **lit et ecrit les registres un par un** (pause 5 ms), controle le format BCD, les dates civiles, et le statut OSF. En cas d'echec, il ne declare pas le reglage reussi ; des registres peuvent etre partiellement modifies, donc **ne pas archiver l'energie tant que le RTC n'est pas fiable**.
+
+**Attention :** cette methode ne repare pas un defaut I2C materiel. L'exemple \`CompteurLCD20x4\` utilise toujours \`rtc.now()\` et peut encore subir des lectures groupees instables sur ce module ; il faudra securiser sa lecture RTC separement avant usage permanent.
+
 ### Date du DS3231
 
 **Regler le RTC au prealable** avec l'exemple de reglage fourni avec RTClib, puis retirer tout `rtc.adjust(...)` utilise uniquement pour le reglage. L'exemple bloque les sauvegardes si la date est invalide ou si `rtc.lostPower()` detecte une perte de fiabilite de l'heure.
