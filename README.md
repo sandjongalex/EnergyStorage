@@ -228,3 +228,42 @@ Le moniteur serie fonctionne a **115200 bauds** et signale notamment les erreurs
 **Attention :** la consommation d'une journee demarree en cours de journee peut etre partielle. Une interruption traversant minuit ne peut pas etre repartie exactement entre les deux jours avec le seul compteur cumulatif. Ne pas remettre l'energie PZEM a zero pendant le suivi : `EnergyStorage` signalera `ES_COUNTER_RESET`.
 
 **Validation :** syntaxe C++11 du croquis verifiee avec interfaces Arduino simulees, y compris l'API LiquidCrystal_I2C ; compilation reelle AVR et essais des quatre modules physiques restant a faire.
+
+## Exemple autonome de diagnostic EEPROM 24C08
+
+**Fichier :** \`examples/TesterEEPROM24C08/TesterEEPROM24C08.ino\`.
+
+Cet exemple teste la **24C08 seule**, sans DS3231, PZEM ni LCD. Il utilise uniquement \`Wire.h\` sur Arduino Uno/ATmega328P, ce qui permet de diagnostiquer la memoire avant d'utiliser \`EnergyStorage\`.
+
+### Branchement
+
+| 24C08 | Arduino Uno |
+|---|---|
+| SDA | A4 |
+| SCL | A5 |
+| VCC | 5 V uniquement si la reference exacte est compatible |
+| GND | GND |
+| A2 | GND par defaut (mettre \`A2_HIGH=true\` dans le code si A2 est sur VCC) |
+| WP | GND pour autoriser les ecritures |
+
+Les broches A0/A1 n'ont pas l'usage habituel des autres EEPROM : **la famille AT24C08 utilise quatre adresses I2C par puce** (0x50..0x53 avec A2 a GND, 0x54..0x57 avec A2 a VCC). Verifier le brochage de la reference exacte.
+
+### Mode d'emploi
+
+Dans Arduino IDE, installer la version la plus recente de la bibliotheque, puis aller a **Fichier > Exemples > EnergyStorage > TesterEEPROM24C08**. Televerser et ouvrir le Moniteur serie a **115200 bauds**.
+
+L'exemple ne fait aucune ecriture au demarrage et propose les commandes suivantes (lettres a envoyer dans le Moniteur serie) :
+
+| Commande | Effet |
+|---|---|
+| \`D\` | Detecter les quatre adresses I2C et lire les extremites des quatre blocs de 256 octets ; **aucune ecriture** |
+| \`L\` | Lire les 16 octets de la zone reservee 1008..1023 ; **aucune ecriture** |
+| \`T\` | Sauvegarder l'octet 1009 en RAM, tester une ecriture et sa relecture, puis **restaurer la valeur initiale** |
+| \`P\` | Ecrire **0xA5 dans l'octet reserve 1008** et verifier ; redemarrer la carte puis taper \`L\` pour confirmer la persistance |
+| \`?\` | Afficher l'aide |
+
+**Protection des donnees :** les seules adresses susceptibles d'etre modifiees sont **1008 et 1009**, qui appartiennent a la **zone reservee 864..1023** dans \`EnergyStorage\` v0.1.0. Les enregistrements journaliers (64..287) et les points de reprise (288..863) ne sont pas ecrits par ce diagnostic. La commande \`P\` remplace definitivement la valeur precedente de l'octet 1008 ; **ne pas l'utiliser si cet octet contient des donnees que vous souhaitez conserver**. La restauration de \`T\` peut echouer si l'alimentation est coupee ou si le bus I2C se bloque pendant le test.
+
+L'ecriture est effectuee **octet par octet**, avec attente d'acquittement de fin de cycle (ACK polling) et relecture de verification. **Aucun effacement global** n'est propose. Des reponses I2C aux quatre adresses ne prouvent pas a elles seules la capacite ou l'authenticite de la puce. Verifier les tensions, la broche WP et les resistances de tirage I2C si une transaction echoue.
+
+**Validation :** code concu pour la famille AT24C08/24LC08 a adresses par blocs de 256 octets. Les essais reels sur la 24C08 physique et la compilation effective sur Arduino Uno restent a effectuer.
