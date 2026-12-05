@@ -195,22 +195,23 @@ Mois:45.120 kWh
 
 Ces valeurs sont fictives, pour illustrer l'affichage. Le code nettoie chaque ligne avant de la mettre a jour.
 
-### Initialisation du RTC DS3231 (exemple Arduino)
+### Initialisation du RTC DS3231 depuis l'heure de compilation
 
 **Exemple :** \`examples/InitialiserDS3231/InitialiserDS3231.ino\`.
 
-Cet exemple permet de **regler manuellement** le DS3231 depuis le Moniteur serie, sans remettre l'heure a une date compilee lors de chaque redemarrage.
+Cet exemple utilise directement **\`__DATE__\` et \`__TIME__\`**, les valeurs de date et d'heure de compilation fournies par l'IDE Arduino. **Aucune saisie manuelle dans le Moniteur serie** n'est necessaire.
 
-1. Sur Arduino Uno, connecter le DS3231 : **SDA=A4**, **SCL=A5**, plus VCC et GND selon le module. Ne laisser que le RTC sur le bus lors du diagnostic.
-2. Installer **RTClib** d'Adafruit, puis televerser l'exemple \`InitialiserDS3231\`.
-3. Dans le Moniteur serie, choisir **115200 bauds** et **Nouvelle ligne** (ou **Les deux NL et CR**).
-4. Entrer la date et l'heure locale *actuelles*, exactement au format **\`AAAA-MM-JJ HH:MM:SS\`**, par exemple \`2026-12-05 12:30:00\`, puis cliquer sur Envoyer.
-5. Verifier le message \`SUCCES : RTC initialise\` et les lignes \`RTC : JJ/MM/AAAA HH:MM:SS\`. Envoyer \`L\` pour relire sans modifier l'heure.
-6. Televerser ensuite le programme normal du compteur ; aucune remise a l'heure n'est faite au redemarrage.
+1. Verifier l'heure et le **fuseau horaire du PC** (Cameroun : UTC+1).
+2. Brancher le DS3231 : SDA=A4, SCL=A5 sur Arduino Uno, et alimentation adaptee au module ; en cas d'anomalies I2C, tester le RTC seul.
+3. Installer RTClib d'Adafruit et televerser \`InitialiserDS3231\`.
+4. Ouvrir le Moniteur serie a **115200 bauds**. Si l'horloge a perdu l'heure (drapeau OSF), si la date est invalide ou si l'heure RTC est plus ancienne que l'heure de compilation, l'exemple tente un reglage et une verification. Sinon, il conserve l'heure existante.
+5. Laisser le programme afficher l'heure chaque seconde. Apres validation, televerser le programme normal du compteur.
 
-Pour le DS3231 qui a produit des valeurs \`FF\` lors de lectures groupees, ce programme **lit et ecrit les registres un par un** (pause 5 ms), controle le format BCD, les dates civiles, et le statut OSF. En cas d'echec, il ne declare pas le reglage reussi ; des registres peuvent etre partiellement modifies, donc **ne pas archiver l'energie tant que le RTC n'est pas fiable**.
+**Protection essentielle :** \`__DATE__\` et \`__TIME__\` restent figes a la derniere compilation. Pour eviter de remettre l'horloge en arriere au redemarrage, le programme ne regle pas le RTC si celui-ci presente deja une date valide au moins aussi recente que la compilation. Si le RTC est incorrectement avance, activer \`FORCER_REGLAGE = true\` pendant **un seul televersement**, verifier le resultat, puis retablir \`false\` et reteleverser.
 
-**Attention :** cette methode ne repare pas un defaut I2C materiel. L'exemple \`CompteurLCD20x4\` utilise toujours \`rtc.now()\` et peut encore subir des lectures groupees instables sur ce module ; il faudra securiser sa lecture RTC separement avant usage permanent.
+L'heure prise est celle du **moment de compilation**, pas exactement celle de televersement : un retard de quelques secondes peut subsister. L'heure du PC doit etre correcte. La date n'est pas synchronisee automatiquement depuis Internet.
+
+En raison d'erreurs \`FF\` observees avec le module RTC de test, les registres sont lus et ecrits individuellement, avec une pause de 5 ms, avant verification. Ce contournement ne resout pas une eventuelle panne I2C materielle. **Le programme \`CompteurLCD20x4\` utilise encore \`rtc.now()\`** : il faudra fiabiliser sa lecture avant d'archiver l'energie avec ce RTC.
 
 ### Date du DS3231
 

@@ -1,26 +1,31 @@
 /*
-  InitialiserDS3231 : reglage manuel par Moniteur serie
-  Arduino Uno / DS3231 : SDA=A4, SCL=A5
-  Bibliotheques : Wire et RTClib (Adafruit).
-  Moniteur serie : 115200 bauds, fin de ligne "Nouvelle ligne"
-  Envoyer : 2026-12-05 12:30:00  (heure locale exacte)
-  Envoyer : L pour lire l'heure.
+  InitialiserDS3231 : regler le RTC depuis l'heure de compilation
+  Compilation : __DATE__ et __TIME__ (heure locale de l'ordinateur).
+  Arduino Uno : DS3231 SDA=A4, SCL=A5 ; RTClib (Adafruit), Wire.
 
-  L'horloge n'est JAMAIS reglee automatiquement au demarrage.
-  En raison des erreurs I2C observees sur le module de test,
-  les registres sont lus/ecrits un par un, avec une pause de 5 ms.
+  L'horloge est mise a l'heure uniquement si :
+    - le RTC a perdu l'heure (OSF), ou
+    - sa date est invalide, ou
+    - elle est anterieure a l'heure de compilation,
+    - ou si FORCER_REGLAGE = true (maintenance ponctuelle).
+
+  IMPORTANT : contrairement a rtc.adjust() sans condition, ce code
+  ne remet PAS le RTC en arriere a chaque reset de l'Arduino.
+  Les registres sont lus et ecrits un par un (pause 5 ms), en raison
+  des defauts I2C constates pendant les tests avec ce module.
+  Les lectures instables necessitent aussi une verification materielle.
 */
 
 #include <Wire.h>
 #include <RTClib.h>
 #include <stdio.h>
-#include <string.h>
 
 const uint8_t RTC_ADDR = 0x68;
 RTC_DS3231 rtc;
-char ligne[24];
-uint8_t taille = 0;
-bool depassement = false;
+// Passer a true UNE SEULE FOIS pour corriger un RTC avance ou mal regle,
+// puis revenir a false et reteleverser. Sinon chaque reset pourrait
+// remettre l'heure a celle de l'ancienne compilation.
+const bool FORCER_REGLAGE = false;
 unsigned long dernierAffichage = 0;
 
 bool lireOctet(uint8_t reg, uint8_t &valeur) {
@@ -91,31 +96,6 @@ bool lireDate(DateTime &sortie) {
   return false;
 }
 
-int deuxChiffres(const char *p) {
-  if (p[0] < '0' || p[0] > '9' || p[1] < '0' || p[1] > '9')
-    return -1;
-  return (p[0] - '0') * 10 + p[1] - '0';
-}
-
-bool analyserDate(const char *s, DateTime &sortie) {
-  if (strlen(s) != 19 || s[4] != '-' || s[7] != '-' ||
-      s[10] != ' ' || s[13] != ':' || s[16] != ':') return false;
-  int ab = deuxChiffres(s), ac = deuxChiffres(s + 2);
-  int m = deuxChiffres(s + 5), j = deuxChiffres(s + 8);
-  int h = deuxChiffres(s + 11), mi = deuxChiffres(s + 14);
-  int sec = deuxChiffres(s + 17);
-  if (ab < 0 || ac < 0 || m < 0 || j < 0 || h < 0 ||
-      mi < 0 || sec < 0) return false;
-
-  uint16_t a = (uint16_t)(ab * 100 + ac);
-  if (a < 2000 || a > 2099 || h > 23 || mi > 59 || sec > 59 ||
-      !dateCivileValide(a, m, j)) return false;
-  DateTime dt(a, m, j, h, mi, sec);
-  if (!dt.isValid()) return false;
-  sortie = dt;
-  return true;
-}
-
 void afficherHeure() {
   DateTime date(2000, 1, 1, 0, 0, 0);
   if (!lireDate(date)) {
@@ -164,30 +144,10 @@ bool reglerDate(const DateTime &dt) {
   }
   DateTime verifie(2000, 1, 1, 0, 0, 0);
   if (!lireDate(verifie)) return false;
-  return verifie.year() == dt.year() &&
-         verifie.month() == dt.month() &&
-         verifie.day() == dt.day() &&
-         verifie.hour() == dt.hour() &&
-         verifie.minute() == dt.minute();
-}
-
-void executer(const char *commande) {
-  if ((commande[0] == 'L' || commande[0] == 'l') && !commande[1]) {
-    afficherHeure();
-    return;
-  }
-  DateTime dt(2000, 1, 1, 0, 0, 0);
-  if (!analyserDate(commande, dt)) {
-    Serial.println(F("Format invalide. Exemple : 2026-12-05 12:30:00"));
-    return;
-  }
-  Serial.println(F("Reglage RTC et verification..."));
-  if (reglerDate(dt)) {
-    Serial.println(F("SUCCES : RTC initialise. Aucun reglage auto."));
-    afficherHeure();
-  } else {
-    Serial.println(F("ECHEC : ne pas utiliser l'heure pour EnergyStorage."));
-  }
+  // Controle complet, tolerance de 5 secondes pour les operations I2C.
+  uint32_t demande = dt.unixtime();
+  uint32_t recu = verifie.unixtime();
+  return recu >= demande && recu - demande <= 5UL;
 }
 
 void setup() {
@@ -197,34 +157,53 @@ void setup() {
 #if defined(WIRE_HAS_TIMEOUT)
   Wire.setWireTimeout(25000, true);
 #endif
+
   if (!rtc.begin()) {
-    Serial.println(F("RTC DS3231 non detecte a 0x68"));
+    Serial.println(F("ERREUR : DS3231 introuvable (0x68)"));
     while (true) delay(1000);
   }
-  Serial.println(F("INITIALISATION RTC DS3231"));
-  Serial.println(F("Moniteur serie 115200 bauds + Nouvelle ligne"));
-  Serial.println(F("Envoyer AAAA-MM-JJ HH:MM:SS pour regler"));
-  Serial.println(F("Envoyer L pour lire. Pas de reglage automatique."));
+
+  Serial.println(F("=== INITIALISATION AUTOMATIQUE DS3231 ==="));
+  DateTime compilation(F(__DATE__), F(__TIME__));
+  if (!compilation.isValid() || compilation.year() < 2000 ||
+      compilation.year() > 2099) {
+    Serial.println(F("ERREUR : date de compilation incorrecte"));
+    return;
+  }
+
+  Serial.println(F("Source : date/heure de compilation du PC"));
+  Serial.println(F("Attention : verifier le fuseau horaire du PC."));
+  Serial.println(F("Le televersement peut ajouter quelques secondes de retard."));
+
+  // Evite une decision fondee sur un statut OSF lu incorrectement.
+  uint8_t statut1 = 0, statut2 = 0;
+  if (!lireOctet(0x0F, statut1) || !lireOctet(0x0F, statut2) ||
+      ((statut1 ^ statut2) & 0x80)) {
+    Serial.println(F("ERREUR lecture statut RTC : aucun reglage"));
+    return;
+  }
+
+  DateTime actuelle(2000, 1, 1, 0, 0, 0);
+  bool dateLisible = lireDate(actuelle);
+  bool osf = (statut1 & 0x80) != 0;
+
+  if (FORCER_REGLAGE || osf || !dateLisible ||
+      actuelle.unixtime() < compilation.unixtime()) {
+    Serial.println(F("Reglage RTC depuis date/heure de compilation..."));
+    if (reglerDate(compilation)) {
+      Serial.println(F("SUCCES : heure RTC mise a jour et verifiee."));
+    } else {
+      Serial.println(F("ERREUR : reglages non verifies, controler le bus I2C."));
+    }
+  } else {
+    Serial.println(F("RTC deja a l'heure ou plus recent : conserve."));
+    Serial.println(F("Pour forcer un reglage ponctuel : FORCER_REGLAGE=true."));
+  }
+
   afficherHeure();
 }
 
 void loop() {
-  while (Serial.available()) {
-    char c = (char)Serial.read();
-    if (c == '\r') continue;
-    if (c == '\n') {
-      if (depassement) Serial.println(F("Commande trop longue"));
-      else if (taille) {
-        ligne[taille] = '\0';
-        executer(ligne);
-      }
-      taille = 0;
-      depassement = false;
-    } else if (!depassement) {
-      if (taille < sizeof(ligne) - 1) ligne[taille++] = c;
-      else depassement = true;
-    }
-  }
   if (millis() - dernierAffichage >= 1000UL) {
     dernierAffichage = millis();
     afficherHeure();
