@@ -197,21 +197,21 @@ Ces valeurs sont fictives, pour illustrer l'affichage. Le code nettoie chaque li
 
 ### Initialisation du RTC DS3231 depuis l'heure de compilation
 
-**Exemple :** \`examples/InitialiserDS3231/InitialiserDS3231.ino\`.
+**Exemple :** `examples/InitialiserDS3231/InitialiserDS3231.ino`.
 
-Cet exemple utilise directement **\`__DATE__\` et \`__TIME__\`**, les valeurs de date et d'heure de compilation fournies par l'IDE Arduino. **Aucune saisie manuelle dans le Moniteur serie** n'est necessaire.
+Cet exemple utilise directement **`__DATE__` et `__TIME__`**, les valeurs de date et d'heure de compilation fournies par l'IDE Arduino. **Aucune saisie manuelle dans le Moniteur serie** n'est necessaire.
 
 1. Verifier l'heure et le **fuseau horaire du PC** (Cameroun : UTC+1).
 2. Brancher le DS3231 : SDA=A4, SCL=A5 sur Arduino Uno, et alimentation adaptee au module ; en cas d'anomalies I2C, tester le RTC seul.
-3. Installer RTClib d'Adafruit et televerser \`InitialiserDS3231\`.
+3. Installer RTClib d'Adafruit et televerser `InitialiserDS3231`.
 4. Ouvrir le Moniteur serie a **115200 bauds**. Si l'horloge a perdu l'heure (drapeau OSF), si la date est invalide ou si l'heure RTC est plus ancienne que l'heure de compilation, l'exemple tente un reglage et une verification. Sinon, il conserve l'heure existante.
 5. Laisser le programme afficher l'heure chaque seconde. Apres validation, televerser le programme normal du compteur.
 
-**Protection essentielle :** \`__DATE__\` et \`__TIME__\` restent figes a la derniere compilation. Pour eviter de remettre l'horloge en arriere au redemarrage, le programme ne regle pas le RTC si celui-ci presente deja une date valide au moins aussi recente que la compilation. Si le RTC est incorrectement avance, activer \`FORCER_REGLAGE = true\` pendant **un seul televersement**, verifier le resultat, puis retablir \`false\` et reteleverser.
+**Protection essentielle :** `__DATE__` et `__TIME__` restent figes a la derniere compilation. Pour eviter de remettre l'horloge en arriere au redemarrage, le programme ne regle pas le RTC si celui-ci presente deja une date valide au moins aussi recente que la compilation. Si le RTC est incorrectement avance, activer `FORCER_REGLAGE = true` pendant **un seul televersement**, verifier le resultat, puis retablir `false` et reteleverser.
 
 L'heure prise est celle du **moment de compilation**, pas exactement celle de televersement : un retard de quelques secondes peut subsister. L'heure du PC doit etre correcte. La date n'est pas synchronisee automatiquement depuis Internet.
 
-En raison d'erreurs \`FF\` observees avec le module RTC de test, les registres sont lus et ecrits individuellement, avec une pause de 5 ms, avant verification. Ce contournement ne resout pas une eventuelle panne I2C materielle. **Le programme \`CompteurLCD20x4\` utilise encore \`rtc.now()\`** : il faudra fiabiliser sa lecture avant d'archiver l'energie avec ce RTC.
+En raison d'erreurs `FF` observees avec le module RTC de test, les registres sont lus et ecrits individuellement, avec une pause de 5 ms, avant verification. Ce contournement ne resout pas une eventuelle panne I2C materielle. **Le programme `CompteurLCD20x4` utilise encore `rtc.now()`** : il faudra fiabiliser sa lecture avant d'archiver l'energie avec ce RTC.
 
 ### Date du DS3231
 
@@ -231,9 +231,9 @@ Le moniteur serie fonctionne a **115200 bauds** et signale notamment les erreurs
 
 ## Exemple autonome de diagnostic EEPROM 24C08
 
-**Fichier :** \`examples/TesterEEPROM24C08/TesterEEPROM24C08.ino\`.
+**Fichier :** `examples/TesterEEPROM24C08/TesterEEPROM24C08.ino`.
 
-Cet exemple teste la **24C08 seule**, sans DS3231, PZEM ni LCD. Il utilise uniquement \`Wire.h\` sur Arduino Uno/ATmega328P, ce qui permet de diagnostiquer la memoire avant d'utiliser \`EnergyStorage\`.
+Cet exemple teste la **24C08 seule**, sans DS3231, PZEM ni LCD. Il utilise uniquement `Wire.h` sur Arduino Uno/ATmega328P, ce qui permet de diagnostiquer la memoire avant d'utiliser `EnergyStorage`.
 
 ### Branchement
 
@@ -243,7 +243,7 @@ Cet exemple teste la **24C08 seule**, sans DS3231, PZEM ni LCD. Il utilise uniqu
 | SCL | A5 |
 | VCC | 5 V uniquement si la reference exacte est compatible |
 | GND | GND |
-| A2 | GND par defaut (mettre \`A2_HIGH=true\` dans le code si A2 est sur VCC) |
+| A2 | GND par defaut (mettre `A2_HIGH=true` dans le code si A2 est sur VCC) |
 | WP | GND pour autoriser les ecritures |
 
 Les broches A0/A1 n'ont pas l'usage habituel des autres EEPROM : **la famille AT24C08 utilise quatre adresses I2C par puce** (0x50..0x53 avec A2 a GND, 0x54..0x57 avec A2 a VCC). Verifier le brochage de la reference exacte.
@@ -256,13 +256,13 @@ L'exemple ne fait aucune ecriture au demarrage et propose les commandes suivante
 
 | Commande | Effet |
 |---|---|
-| \`D\` | Detecter les quatre adresses I2C et lire les extremites des quatre blocs de 256 octets ; **aucune ecriture** |
-| \`L\` | Lire les 16 octets de la zone reservee 1008..1023 ; **aucune ecriture** |
-| \`T\` | Sauvegarder l'octet 1009 en RAM, tester une ecriture et sa relecture, puis **restaurer la valeur initiale** |
-| \`P\` | Ecrire **0xA5 dans l'octet reserve 1008** et verifier ; redemarrer la carte puis taper \`L\` pour confirmer la persistance |
-| \`?\` | Afficher l'aide |
+| `D` | Detecter les quatre adresses I2C et lire les extremites des quatre blocs de 256 octets ; **aucune ecriture** |
+| `L` | Lire les 16 octets de la zone reservee 1008..1023 ; **aucune ecriture** |
+| `T` | Sauvegarder l'octet 1009 en RAM, tester une ecriture et sa relecture, puis **restaurer la valeur initiale** |
+| `P` | Ecrire **0xA5 dans l'octet reserve 1008** et verifier ; redemarrer la carte puis taper `L` pour confirmer la persistance |
+| `?` | Afficher l'aide |
 
-**Protection des donnees :** les seules adresses susceptibles d'etre modifiees sont **1008 et 1009**, qui appartiennent a la **zone reservee 864..1023** dans \`EnergyStorage\` v0.1.0. Les enregistrements journaliers (64..287) et les points de reprise (288..863) ne sont pas ecrits par ce diagnostic. La commande \`P\` remplace definitivement la valeur precedente de l'octet 1008 ; **ne pas l'utiliser si cet octet contient des donnees que vous souhaitez conserver**. La restauration de \`T\` peut echouer si l'alimentation est coupee ou si le bus I2C se bloque pendant le test.
+**Protection des donnees :** les seules adresses susceptibles d'etre modifiees sont **1008 et 1009**, qui appartiennent a la **zone reservee 864..1023** dans `EnergyStorage` v0.1.0. Les enregistrements journaliers (64..287) et les points de reprise (288..863) ne sont pas ecrits par ce diagnostic. La commande `P` remplace definitivement la valeur precedente de l'octet 1008 ; **ne pas l'utiliser si cet octet contient des donnees que vous souhaitez conserver**. La restauration de `T` peut echouer si l'alimentation est coupee ou si le bus I2C se bloque pendant le test.
 
 L'ecriture est effectuee **octet par octet**, avec attente d'acquittement de fin de cycle (ACK polling) et relecture de verification. **Aucun effacement global** n'est propose. Des reponses I2C aux quatre adresses ne prouvent pas a elles seules la capacite ou l'authenticite de la puce. Verifier les tensions, la broche WP et les resistances de tirage I2C si une transaction echoue.
 
@@ -270,45 +270,45 @@ L'ecriture est effectuee **octet par octet**, avec attente d'acquittement de fin
 
 ## Parcours de test conseille avant la premiere installation
 
-Les exemples sont accessibles apres installation dans **Fichier > Exemples > EnergyStorage**. Tester chaque module individuellement AVANT \`CompteurLCD20x4\`.
+Les exemples sont accessibles apres installation dans **Fichier > Exemples > EnergyStorage**. Tester chaque module individuellement AVANT `CompteurLCD20x4`.
 
 | Ordre | Exemple Arduino | Materiel necessaire | Resultat a verifier |
 |---|---|---|---|
-| 1 | \`ScannerI2C\` | Arduino Uno, modules I2C | Adresse 0x68 du DS3231, LCD (souvent 0x27/0x3F), 24C08 sur 4 adresses |
-| 2 | \`InitialiserDS3231\` | DS3231 | Heure correcte, pile valide, lectures stables |
-| 3 | \`TesterEEPROM24C08\` | 24C08 | Detection des blocs, test d'ecriture controle |
-| 4 | \`TesterLCD20x4\` | LCD 20x4 + interface I2C | Quatre lignes lisibles et compteur de secondes |
-| 5 | \`TesterPZEMSeul\` | PZEM-004T V1.0 | Tension, courant, puissance, energie, frequence, PF, alarme |
-| 6 | \`CompteurLCD20x4\` | Tous les modules | Mesures, date/heure, calcul et sauvegarde energetique |
-| 7 | \`LireHistorique24C08\` | 24C08 deja utilisee par EnergyStorage | Journaux energetiques termines et etat du jour, sans ecriture |
+| 1 | `ScannerI2C` | Arduino Uno, modules I2C | Adresse 0x68 du DS3231, LCD (souvent 0x27/0x3F), 24C08 sur 4 adresses |
+| 2 | `InitialiserDS3231` | DS3231 | Heure correcte, pile valide, lectures stables |
+| 3 | `TesterEEPROM24C08` | 24C08 | Detection des blocs, test d'ecriture controle |
+| 4 | `TesterLCD20x4` | LCD 20x4 + interface I2C | Quatre lignes lisibles et compteur de secondes |
+| 5 | `TesterPZEMSeul` | PZEM-004T V1.0 | Tension, courant, puissance, energie, frequence, PF, alarme |
+| 6 | `CompteurLCD20x4` | Tous les modules | Mesures, date/heure, calcul et sauvegarde energetique |
+| 7 | `LireHistorique24C08` | 24C08 deja utilisee par EnergyStorage | Journaux energetiques termines et etat du jour, sans ecriture |
 
 ### Nouvel exemple : ScannerI2C
 
-**Fichier :** \`examples/ScannerI2C/ScannerI2C.ino\`
+**Fichier :** `examples/ScannerI2C/ScannerI2C.ino`
 
 Scanne les adresses 0x08..0x77, liste les peripheriques repondant sur le bus I2C, et affiche les adresses attendues du DS3231 (0x68), du LCD (souvent 0x27 ou 0x3F) et de la 24C08. **Aucune ecriture de donnees**, mais un acquittement I2C ne prouve pas le modele exact. Attention aux EEPROM auxiliaires presentes sur certains modules DS3231.
 
 ### Nouvel exemple : TesterLCD20x4
 
-**Fichier :** \`examples/TesterLCD20x4/TesterLCD20x4.ino\`
+**Fichier :** `examples/TesterLCD20x4/TesterLCD20x4.ino`
 
-Test de l'afficheur seul avec \`LiquidCrystal_I2C.h\` : quatre lignes, caracteres sur 20 colonnes et compteur de secondes. Par defaut \`LCD_ADDR=0x27\`, a adapter a l'adresse relevee par \`ScannerI2C\`. Aucun PZEM, RTC ni EEPROM necessaire.
+Test de l'afficheur seul avec `LiquidCrystal_I2C.h` : quatre lignes, caracteres sur 20 colonnes et compteur de secondes. Par defaut `LCD_ADDR=0x27`, a adapter a l'adresse relevee par `ScannerI2C`. Aucun PZEM, RTC ni EEPROM necessaire.
 
 ### Nouvel exemple : TesterPZEMSeul
 
-**Fichier :** \`examples/TesterPZEMSeul/TesterPZEMSeul.ino\`
+**Fichier :** `examples/TesterPZEMSeul/TesterPZEMSeul.ino`
 
-Test du capteur seul, via \`PZEM004T_V1\` et \`SoftwareSerial\` D10/D11. Affiche tension, courant, puissance, energie cumulee, frequence, PF et code brut d'alarme toutes les deux secondes ; pas de remise a zero de l'energie. Le raccordement au secteur 230 V doit etre effectue hors tension, avec les protections et qualifications requises.
+Test du capteur seul, via `PZEM004T_V1` et `SoftwareSerial` D10/D11. Affiche tension, courant, puissance, energie cumulee, frequence, PF et code brut d'alarme toutes les deux secondes ; pas de remise a zero de l'energie. Le raccordement au secteur 230 V doit etre effectue hors tension, avec les protections et qualifications requises.
 
 ### Nouvel exemple : LireHistorique24C08
 
-**Fichier :** \`examples/LireHistorique24C08/LireHistorique24C08.ino\`
+**Fichier :** `examples/LireHistorique24C08/LireHistorique24C08.ino`
 
-Lecture **sans ecriture** de la 24C08 par \`EnergyStorage.begin()\`, \`totalWh()\`, \`todayWh()\`, \`monthWh()\` et \`getHistory()\`. Affiche les sept derniers jours clotures disponibles, leurs dates et la qualite COMPLETE/PARTIELLE. Une EEPROM neuve affiche qu'aucun point de reprise n'existe encore. Aucun \`update()\` n'est appele ; ce programme ne simule **aucune consommation inventee** et ne detruit pas l'historique existant.
+Lecture **sans ecriture** de la 24C08 par `EnergyStorage.begin()`, `totalWh()`, `todayWh()`, `monthWh()` et `getHistory()`. Affiche les sept derniers jours clotures disponibles, leurs dates et la qualite COMPLETE/PARTIELLE. Une EEPROM neuve affiche qu'aucun point de reprise n'existe encore. Aucun `update()` n'est appele ; ce programme ne simule **aucune consommation inventee** et ne detruit pas l'historique existant.
 
 ### Fiabilisation RTC dans CompteurLCD20x4
 
-En raison des valeurs \`FF\` relevees sur le module DS3231 de test, l'exemple principal utilise desormais une **lecture individuelle avec pause de 5 ms**, validation des chiffres BCD, de la date, du statut OSF et du sens du temps. Il essaie jusqu'a trois fois en cas de seconde changee ou d'erreur de communication. Si la lecture echoue, **aucune consommation n'est enregistree dans la 24C08**.
+En raison des valeurs `FF` relevees sur le module DS3231 de test, l'exemple principal utilise desormais une **lecture individuelle avec pause de 5 ms**, validation des chiffres BCD, de la date, du statut OSF et du sens du temps. Il essaie jusqu'a trois fois en cas de seconde changee ou d'erreur de communication. Si la lecture echoue, **aucune consommation n'est enregistree dans la 24C08**.
 
 Cette protection logicielle **ne repare pas un defaut I2C materiel**. Pour un compteur destine a fonctionner de facon autonome, stabiliser la communication et confirmer la conservation de l'heure apres coupure. Les appareils I2C partagent A4/A5 : verifier l'alimentation, la masse et les resistances de tirage.
 

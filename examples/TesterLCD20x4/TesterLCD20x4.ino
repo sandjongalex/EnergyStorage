@@ -46,8 +46,9 @@ void loop() {
   precedent = millis();
   ++secondes;
   lcd.setCursor(0, 3);
-  lcd.print(F("Secondes :           "));
-  lcd.setCursor(11, 3);
+  lcd.print(F("                    "));
+  lcd.setCursor(0, 3);
+  lcd.print(F("Secondes : "));
   lcd.print(secondes);
   Serial.print(F("Compteur LCD : "));
   Serial.println(secondes);
