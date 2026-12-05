@@ -21,6 +21,9 @@
 #include <math.h>
 #include <stdio.h>
 
+// Lecture individuelle du DS3231 : evite les donnees FF observees
+// avec certaines lectures I2C groupees sur le module de test.
+
 const uint8_t LCD_ADDR = 0x27; // Adapter a 0x3F si votre module utilise cette adresse
 const uint8_t LCD_COLS = 20;
 const uint8_t LCD_ROWS = 4;
@@ -39,6 +42,92 @@ uint8_t page = 0;
 bool pzemValid = false;
 bool storageValid = false;
 EnergyStorageStatus storageStatus = ES_NOT_READY;
+uint32_t lastRTCUnix = 0;
+unsigned long lastRTCMillis = 0;
+bool haveLastRTC = false;
+
+// Lit un octet RTC I2C et laisse 5 ms entre les transactions.
+bool lireRegistreRTC(uint8_t reg, uint8_t &valeur) {
+  Wire.beginTransmission((uint8_t)0x68);
+  Wire.write(reg);
+  if (Wire.endTransmission(true) != 0) return false;
+  if (Wire.requestFrom((uint8_t)0x68, (uint8_t)1) != 1 ||
+      !Wire.available()) return false;
+  valeur = (uint8_t)Wire.read();
+  delay(5);
+  return true;
+}
+
+bool bcdRTC(uint8_t n) {
+  return (n & 0x0F) <= 9 && (n >> 4) <= 9;
+}
+uint8_t decimalRTC(uint8_t n) {
+  return (uint8_t)((n >> 4) * 10 + (n & 0x0F));
+}
+
+bool lireDateRTC(DateTime &resultat) {
+  for (uint8_t essai = 0; essai < 3; ++essai) {
+    uint8_t r[7];
+    uint8_t secondesFin;
+    bool ok = true;
+    for (uint8_t i = 0; i < 7; ++i) {
+      if (!lireRegistreRTC(i, r[i])) { ok = false; break; }
+    }
+    if (!ok || !lireRegistreRTC(0, secondesFin) ||
+        r[0] != secondesFin) continue;
+
+    // Mode 24 h ; dates 2000..2099, sans bit de siecle.
+    if ((r[0] & 0x80) || (r[1] & 0x80) || (r[2] & 0xC0) ||
+        (r[4] & 0xC0) || (r[5] & 0xE0) || r[3] < 1 || r[3] > 7)
+      continue;
+
+    uint8_t s = r[0] & 0x7F;
+    uint8_t minute = r[1] & 0x7F;
+    uint8_t heure = r[2] & 0x3F;
+    uint8_t jour = r[4] & 0x3F;
+    uint8_t mois = r[5] & 0x1F;
+    uint8_t annee = r[6];
+    if (!bcdRTC(s) || !bcdRTC(minute) || !bcdRTC(heure) ||
+        !bcdRTC(jour) || !bcdRTC(mois) || !bcdRTC(annee)) continue;
+
+    s = decimalRTC(s);
+    minute = decimalRTC(minute);
+    heure = decimalRTC(heure);
+    jour = decimalRTC(jour);
+    mois = decimalRTC(mois);
+    annee = decimalRTC(annee);
+    if (s > 59 || minute > 59 || heure > 23 ||
+        mois < 1 || mois > 12 || jour < 1 || jour > 31) continue;
+
+    DateTime candidat((uint16_t)(2000 + annee),
+                      mois, jour, heure, minute, s);
+    if (!candidat.isValid()) continue;
+
+    uint32_t utc = candidat.unixtime();
+    unsigned long temps = millis();
+    if (haveLastRTC) {
+      // Rejette tout retour en arriere ou bond anormal.
+      if (utc < lastRTCUnix ||
+          utc - lastRTCUnix > ((temps - lastRTCMillis) / 1000UL + 4UL))
+        continue;
+    }
+
+    resultat = candidat;
+    lastRTCUnix = utc;
+    lastRTCMillis = temps;
+    haveLastRTC = true;
+    return true;
+  }
+  return false;
+}
+
+bool statutRTCReliable() {
+  uint8_t s1, s2;
+  if (!lireRegistreRTC(0x0F, s1) ||
+      !lireRegistreRTC(0x0F, s2)) return false;
+  // Bit OSF=1 : oscillateur arrete, heure a regler.
+  return ((s1 & 0x80) == 0) && ((s2 & 0x80) == 0);
+}
 
 // Nettoie une ligne avant de la reecrire : aucun ancien chiffre ne subsiste.
 void blankLine(uint8_t row) {
@@ -135,6 +224,10 @@ void refreshScreen(const DateTime &now) {
 void setup() {
   Serial.begin(115200);
   Wire.begin();
+  Wire.setClock(100000);
+#if defined(WIRE_HAS_TIMEOUT)
+  Wire.setWireTimeout(25000, true);
+#endif
 
   // LiquidCrystal_I2C utilise une adresse explicite (0x27 ou 0x3F).
   Wire.beginTransmission(LCD_ADDR);
@@ -153,9 +246,10 @@ void setup() {
     Serial.println(F("Erreur : DS3231 introuvable"));
     showFatal(F("RTC DS3231 absent"), F("Controlez SDA/SCL"));
   }
-  if (rtc.lostPower() || !rtc.now().isValid()) {
-    Serial.println(F("Erreur : regler d'abord la date/heure DS3231"));
-    showFatal(F("Heure RTC invalide"), F("Reglez le DS3231"));
+  DateTime premiereLecture(2000, 1, 1, 0, 0, 0);
+  if (!statutRTCReliable() || !lireDateRTC(premiereLecture)) {
+    Serial.println(F("Erreur : RTC non fiable, regler le DS3231 ou verifier I2C"));
+    showFatal(F("RTC non fiable"), F("Verifier RTC / I2C"));
   }
 
   storageStatus = storage.begin();
@@ -181,13 +275,13 @@ void loop() {
     page = (uint8_t)(1 - page);
   }
 
-  DateTime now = rtc.now();
-  if (!now.isValid()) {
+  DateTime now(2000, 1, 1, 0, 0, 0);
+  if (!lireDateRTC(now)) {
     pzemValid = false;
     storageValid = false;
     lcd.clear();
     lcd.print(F("RTC INVALIDE"));
-    Serial.println(F("Date RTC invalide : sauvegarde suspendue"));
+    Serial.println(F("Lecture RTC rejetee : aucune sauvegarde EEPROM"));
     return;
   }
 

@@ -267,3 +267,49 @@ L'exemple ne fait aucune ecriture au demarrage et propose les commandes suivante
 L'ecriture est effectuee **octet par octet**, avec attente d'acquittement de fin de cycle (ACK polling) et relecture de verification. **Aucun effacement global** n'est propose. Des reponses I2C aux quatre adresses ne prouvent pas a elles seules la capacite ou l'authenticite de la puce. Verifier les tensions, la broche WP et les resistances de tirage I2C si une transaction echoue.
 
 **Validation :** code concu pour la famille AT24C08/24LC08 a adresses par blocs de 256 octets. Les essais reels sur la 24C08 physique et la compilation effective sur Arduino Uno restent a effectuer.
+
+## Parcours de test conseille avant la premiere installation
+
+Les exemples sont accessibles apres installation dans **Fichier > Exemples > EnergyStorage**. Tester chaque module individuellement AVANT \`CompteurLCD20x4\`.
+
+| Ordre | Exemple Arduino | Materiel necessaire | Resultat a verifier |
+|---|---|---|---|
+| 1 | \`ScannerI2C\` | Arduino Uno, modules I2C | Adresse 0x68 du DS3231, LCD (souvent 0x27/0x3F), 24C08 sur 4 adresses |
+| 2 | \`InitialiserDS3231\` | DS3231 | Heure correcte, pile valide, lectures stables |
+| 3 | \`TesterEEPROM24C08\` | 24C08 | Detection des blocs, test d'ecriture controle |
+| 4 | \`TesterLCD20x4\` | LCD 20x4 + interface I2C | Quatre lignes lisibles et compteur de secondes |
+| 5 | \`TesterPZEMSeul\` | PZEM-004T V1.0 | Tension, courant, puissance, energie, frequence, PF, alarme |
+| 6 | \`CompteurLCD20x4\` | Tous les modules | Mesures, date/heure, calcul et sauvegarde energetique |
+| 7 | \`LireHistorique24C08\` | 24C08 deja utilisee par EnergyStorage | Journaux energetiques termines et etat du jour, sans ecriture |
+
+### Nouvel exemple : ScannerI2C
+
+**Fichier :** \`examples/ScannerI2C/ScannerI2C.ino\`
+
+Scanne les adresses 0x08..0x77, liste les peripheriques repondant sur le bus I2C, et affiche les adresses attendues du DS3231 (0x68), du LCD (souvent 0x27 ou 0x3F) et de la 24C08. **Aucune ecriture de donnees**, mais un acquittement I2C ne prouve pas le modele exact. Attention aux EEPROM auxiliaires presentes sur certains modules DS3231.
+
+### Nouvel exemple : TesterLCD20x4
+
+**Fichier :** \`examples/TesterLCD20x4/TesterLCD20x4.ino\`
+
+Test de l'afficheur seul avec \`LiquidCrystal_I2C.h\` : quatre lignes, caracteres sur 20 colonnes et compteur de secondes. Par defaut \`LCD_ADDR=0x27\`, a adapter a l'adresse relevee par \`ScannerI2C\`. Aucun PZEM, RTC ni EEPROM necessaire.
+
+### Nouvel exemple : TesterPZEMSeul
+
+**Fichier :** \`examples/TesterPZEMSeul/TesterPZEMSeul.ino\`
+
+Test du capteur seul, via \`PZEM004T_V1\` et \`SoftwareSerial\` D10/D11. Affiche tension, courant, puissance, energie cumulee, frequence, PF et code brut d'alarme toutes les deux secondes ; pas de remise a zero de l'energie. Le raccordement au secteur 230 V doit etre effectue hors tension, avec les protections et qualifications requises.
+
+### Nouvel exemple : LireHistorique24C08
+
+**Fichier :** \`examples/LireHistorique24C08/LireHistorique24C08.ino\`
+
+Lecture **sans ecriture** de la 24C08 par \`EnergyStorage.begin()\`, \`totalWh()\`, \`todayWh()\`, \`monthWh()\` et \`getHistory()\`. Affiche les sept derniers jours clotures disponibles, leurs dates et la qualite COMPLETE/PARTIELLE. Une EEPROM neuve affiche qu'aucun point de reprise n'existe encore. Aucun \`update()\` n'est appele ; ce programme ne simule **aucune consommation inventee** et ne detruit pas l'historique existant.
+
+### Fiabilisation RTC dans CompteurLCD20x4
+
+En raison des valeurs \`FF\` relevees sur le module DS3231 de test, l'exemple principal utilise desormais une **lecture individuelle avec pause de 5 ms**, validation des chiffres BCD, de la date, du statut OSF et du sens du temps. Il essaie jusqu'a trois fois en cas de seconde changee ou d'erreur de communication. Si la lecture echoue, **aucune consommation n'est enregistree dans la 24C08**.
+
+Cette protection logicielle **ne repare pas un defaut I2C materiel**. Pour un compteur destine a fonctionner de facon autonome, stabiliser la communication et confirmer la conservation de l'heure apres coupure. Les appareils I2C partagent A4/A5 : verifier l'alimentation, la masse et les resistances de tirage.
+
+**Validation de livraison :** les fichiers et sources publies sont verifies sur GitHub. Les essais materiels et la compilation AVR avec les bibliotheques Arduino effectivement installees restent a effectuer avant de conclure a une mise en service fiable.
