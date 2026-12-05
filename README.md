@@ -138,3 +138,73 @@ Le PZEM-004T mesure des circuits raccordés au secteur. Toute intervention sur l
 ## Licence
 
 MIT — Copyright (c) 2026 sandjongalex.
+
+## Nouvel exemple : compteur avec afficheur LCD I2C 20×4
+
+Ouvrir `examples/CompteurLCD20x4/CompteurLCD20x4.ino` depuis Arduino IDE (ou **Fichier > Exemples > EnergyStorage > CompteurLCD20x4** si la bibliotheque est installee).
+
+### Bibliotheques a installer
+
+- [PZEM004T_V1](https://github.com/sandjongalex/PZEM-004T-V1.0) — mesures electriques ;
+- **EnergyStorage** — cette bibliotheque, pour EEPROM 24C08 ;
+- **RTClib** d'Adafruit — lecture de la date et de l'heure DS3231 ;
+- **hd44780** de Bill Perry — classe `hd44780_I2Cexp`, LCD 20×4 et detection automatique du boitier I2C ;
+- **Wire** et **SoftwareSerial** — incluses avec Arduino Uno/AVR.
+
+### Connexions (Arduino Uno / ATmega328P)
+
+| Module | Raccordement Arduino |
+|---|---|
+| PZEM TX | D10 (RX logiciel) |
+| PZEM RX | D11 (TX logiciel) |
+| PZEM GND | GND commun, **uniquement si l'interface du module le permet** |
+| DS3231 SDA | A4 |
+| DS3231 SCL | A5 |
+| EEPROM 24C08 SDA | A4 (bus partage) |
+| EEPROM 24C08 SCL | A5 (bus partage) |
+| EEPROM WP | GND (ecriture autorisee) |
+| EEPROM A2 | GND (`EnergyStorage(Wire, false)`) |
+| LCD I2C SDA | A4 (bus partage) |
+| LCD I2C SCL | A5 (bus partage) |
+
+Verifier VCC, GND, resistance de tirage I2C, pile RTC et brochage des **references exactes** (LCD, EEPROM, RTC et PZEM). Ne pas raccorder directement la partie secteur par un non-professionnel.
+
+### Ce qui apparait sur le LCD
+
+Le LCD bascule automatiquement **toutes les 7 secondes** entre deux pages de 20 colonnes × 4 lignes, actualisees toutes les secondes.
+
+Page 1 : date, heure, **tension**, **courant**, **puissance**, **frequence**, **facteur de puissance**, **alarme**.
+
+```text
+05/12/26 09:52:11 P1
+U:235.9V I:1.250A
+P:294.9W F:50.0Hz
+PF:1.00 AL:OFF
+```
+
+Page 2 : date, heure, **energie totale**, **energie du jour**, **energie du mois**.
+
+```text
+05/12/26 09:52:11 P2
+Tot:125.450 kWh
+Jour:2.350 kWh
+Mois:45.120 kWh
+```
+
+Ces valeurs sont fictives, pour illustrer l'affichage. Le code nettoie chaque ligne avant de la mettre a jour.
+
+### Date du DS3231
+
+**Regler le RTC au prealable** avec l'exemple de reglage fourni avec RTClib, puis retirer tout `rtc.adjust(...)` utilise uniquement pour le reglage. L'exemple bloque les sauvegardes si la date est invalide ou si `rtc.lostPower()` detecte une perte de fiabilite de l'heure.
+
+### Fonctionnement et limites
+
+Le programme lit le PZEM toutes les secondes. En cas de lecture valide, il appelle `EnergyStorage.update(...)` avec la date DS3231 et l'energie totale en **Wh**. **EnergyStorage ecrit les points de reprise toutes les 15 minutes** et archive jusqu'a sept journees cloturees dans la 24C08.
+
+**Seule l'energie est enregistree** : les autres grandeurs sont seulement affichees sur le LCD/moniteur serie. Aucun transfert Cloud n'est implemente.
+
+Le moniteur serie fonctionne a **115200 bauds** et signale notamment les erreurs du RTC, de l'EEPROM, du PZEM et la journee partielle. La sauvegarde est suspendue si les lectures de date ou d'energie sont invalides.
+
+**Attention :** la consommation d'une journee demarree en cours de journee peut etre partielle. Une interruption traversant minuit ne peut pas etre repartie exactement entre les deux jours avec le seul compteur cumulatif. Ne pas remettre l'energie PZEM a zero pendant le suivi : `EnergyStorage` signalera `ES_COUNTER_RESET`.
+
+**Validation :** syntaxe C++11 du croquis verifiee avec interfaces Arduino simulees ; compilation reelle AVR et essais des quatre modules physiques restant a faire.
