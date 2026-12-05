@@ -4,7 +4,7 @@
              RTC DS3231, EEPROM 24C08, LCD 20x4 avec interface I2C.
 
   Bibliotheques : PZEM004T_V1, EnergyStorage, RTClib (Adafruit),
-                  hd44780 (Bill Perry), SoftwareSerial et Wire (Arduino AVR).
+                  LiquidCrystal_I2C, SoftwareSerial et Wire (Arduino AVR).
 
   L'EEPROM enregistre UNIQUEMENT l'energie et les informations de reprise.
   Le RTC doit etre regle avant l'utilisation. Pas de remise a zero du PZEM.
@@ -17,11 +17,11 @@
 #include <RTClib.h>
 #include <PZEM004T_V1.h>
 #include <EnergyStorage.h>
-#include <hd44780.h>
-#include <hd44780ioClass/hd44780_I2Cexp.h>
+#include <LiquidCrystal_I2C.h>
 #include <math.h>
 #include <stdio.h>
 
+const uint8_t LCD_ADDR = 0x27; // Adapter a 0x3F si votre module utilise cette adresse
 const uint8_t LCD_COLS = 20;
 const uint8_t LCD_ROWS = 4;
 const unsigned long SAMPLE_MS = 1000UL;
@@ -31,7 +31,7 @@ SoftwareSerial pzemSerial(10, 11);   // Arduino RX <- PZEM TX ; Arduino TX -> PZ
 PZEM004T_V1 pzem(pzemSerial, 0x01);
 RTC_DS3231 rtc;
 EnergyStorage storage(Wire, false); // A2 de la 24C08 sur GND
-hd44780_I2Cexp lcd;                 // Detection automatique de l'adresse LCD
+LiquidCrystal_I2C lcd(LCD_ADDR, LCD_COLS, LCD_ROWS); // LCD I2C 20x4
 
 unsigned long lastSampleMs = 0;
 unsigned long lastPageMs = 0;
@@ -136,12 +136,14 @@ void setup() {
   Serial.begin(115200);
   Wire.begin();
 
-  const int lcdStatus = lcd.begin(LCD_COLS, LCD_ROWS);
-  if (lcdStatus != 0) {
-    Serial.print(F("LCD I2C indisponible. Code: "));
-    Serial.println(lcdStatus);
+  // LiquidCrystal_I2C utilise une adresse explicite (0x27 ou 0x3F).
+  Wire.beginTransmission(LCD_ADDR);
+  if (Wire.endTransmission() != 0) {
+    Serial.println(F("LCD I2C introuvable : verifier adresse et cablage"));
     while (true) delay(1000);
   }
+  lcd.init();
+  lcd.backlight();
   lcd.clear();
   lcd.print(F("COMPTEUR ELECTRIQUE"));
   lcd.setCursor(0, 1);

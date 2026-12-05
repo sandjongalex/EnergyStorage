@@ -148,7 +148,7 @@ Ouvrir `examples/CompteurLCD20x4/CompteurLCD20x4.ino` depuis Arduino IDE (ou **F
 - [PZEM004T_V1](https://github.com/sandjongalex/PZEM-004T-V1.0) — mesures electriques ;
 - **EnergyStorage** — cette bibliotheque, pour EEPROM 24C08 ;
 - **RTClib** d'Adafruit — lecture de la date et de l'heure DS3231 ;
-- **hd44780** de Bill Perry — classe `hd44780_I2Cexp`, LCD 20×4 et detection automatique du boitier I2C ;
+- **LiquidCrystal_I2C** — utiliser l'interface `#include <LiquidCrystal_I2C.h>` avec `lcd.init()` et `lcd.backlight()` pour le LCD 20×4 ;
 - **Wire** et **SoftwareSerial** — incluses avec Arduino Uno/AVR.
 
 ### Connexions (Arduino Uno / ATmega328P)
@@ -166,6 +166,8 @@ Ouvrir `examples/CompteurLCD20x4/CompteurLCD20x4.ino` depuis Arduino IDE (ou **F
 | EEPROM A2 | GND (`EnergyStorage(Wire, false)`) |
 | LCD I2C SDA | A4 (bus partage) |
 | LCD I2C SCL | A5 (bus partage) |
+
+L'exemple configure `LiquidCrystal_I2C lcd(0x27, 20, 4)` : **0x27 est une adresse par defaut, pas une adresse garantie**. Si l'afficheur utilise `0x3F`, modifier `LCD_ADDR` dans le croquis. La bibliotheque `LiquidCrystal_I2C` existe en plusieurs variantes ; cet exemple est concu pour les versions exposees avec `lcd.init()` et `lcd.backlight()`. Si l'IDE affiche une erreur pour `init()`, verifier la variante installee et son API (certaines demandent `begin()`). L'adresse I2C n'est pas detectee automatiquement avec cette bibliotheque.
 
 Verifier VCC, GND, resistance de tirage I2C, pile RTC et brochage des **references exactes** (LCD, EEPROM, RTC et PZEM). Ne pas raccorder directement la partie secteur par un non-professionnel.
 
@@ -207,4 +209,4 @@ Le moniteur serie fonctionne a **115200 bauds** et signale notamment les erreurs
 
 **Attention :** la consommation d'une journee demarree en cours de journee peut etre partielle. Une interruption traversant minuit ne peut pas etre repartie exactement entre les deux jours avec le seul compteur cumulatif. Ne pas remettre l'energie PZEM a zero pendant le suivi : `EnergyStorage` signalera `ES_COUNTER_RESET`.
 
-**Validation :** syntaxe C++11 du croquis verifiee avec interfaces Arduino simulees ; compilation reelle AVR et essais des quatre modules physiques restant a faire.
+**Validation :** syntaxe C++11 du croquis verifiee avec interfaces Arduino simulees, y compris l'API LiquidCrystal_I2C ; compilation reelle AVR et essais des quatre modules physiques restant a faire.
